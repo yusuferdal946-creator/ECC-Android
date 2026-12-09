@@ -1,0 +1,38 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['android/**', 'agents/**', 'commands/**', 'skills/**', '.github/workflows/android-apk.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: ECC catalog and Android launcher tests
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          node scripts/ci/catalog.js --text
+          node scripts/ci/validate-agents.js
+          node scripts/ci/validate-commands.js
+          node scripts/ci/validate-skills.js
+          node tests/lib/platform-launch.test.js
+          bash -n android/termux/install-ecc-termux.sh
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Build debug APK (arm64-v8a)
+        working-directory: android
+        run: gradle --no-daemon :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ecc-android-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
